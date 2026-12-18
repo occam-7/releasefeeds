@@ -1,6 +1,6 @@
 # ReleaseFeeds
 
-Versionfeeds.com 的自托管替代品：把多个开源项目的版本发布合成一根 RSS，跑在 Cloudflare Workers 上（免费档）。
+Versionfeeds.com 的自托管替代品，跑在 Cloudflare Workers 上。
 
 单文件 Worker，无构建步骤，无依赖：一个 KV 名字空间存全部状态，cron 定时抓取，自带中文网页界面（注册/登录、建 feed、搜索添加项目、导入依赖文件、复制订阅地址）。
 
