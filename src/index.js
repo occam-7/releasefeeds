@@ -544,7 +544,7 @@ function layout(title, user, body, regOpen = true) {
 function landingPage(regOpen = true) {
   return layout('首页', null, `
 <h1>为你关心的软件项目生成一个版本更新 RSS</h1>
-<p class="muted">把你关心的开源项目（GitHub / GitLab / Codeberg / npm / Packagist）合成一根 RSS feed。定时刷新，阅读器里直接订阅。</p>
+<p class="muted">当项目有更新的时候可以第一时间得知。</p>
 <div class="card">
 <div class="row">${regOpen ? `<a class="btn primary" href="/register">注册</a><a class="btn" href="/login">已有账号？登录</a>` : `<a class="btn primary" href="/login">登录</a>`}</div>
 <p class="small muted" style="margin-bottom:0">${regOpen ? '单个实例可注册多个账号，各自的 feed 互相隔离。' : '本站已关闭注册，请用已有账号登录。'}</p>
