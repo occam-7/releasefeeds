@@ -6,6 +6,7 @@ Cloudflare Worker（单个 ES 模块、无构建、无依赖、无 package.json�
 
 - 不要引入构建步骤、打包器、框架、npm 依赖或 `package.json`；改完直接能 `wrangler deploy`。
 - `wrangler.toml` 被 gitignore，含部署环境的 account id、KV id、域名和 `BASE_URL`。不要把真实值写进任何被追踪的文件（代码、README、示例、提交信息）；新增绑定或变量时改 `wrangler.example.toml` 用占位值，并告诉用户同步到本地 `wrangler.toml`。
+- 注册开关用 `env.ALLOW_REGISTRATION`（缺省开；`false`/`0`/`off`/`no` 关）：关时 `/register` GET/POST 均 403，`layout()`/`landingPage()`/`authPage()` 用参数 `regOpen` 隐藏注册入口。改动页面模板时别把注册链接写回死。
 - 不把部署实例的域名写回代码：cron 用 `env.BASE_URL`，缺失时有意跳过同步而不是回退到硬编码地址。
 - KV 就是数据库，key 布局（`user:` `sess:` `feed:` `rel:` `err:` `out:`）不能随手改名或删除；改记录结构时读取端必须兼容旧记录，本项目没有迁移机制。
 - 免费档 KV 每天 1000 次写。保留省写逻辑：`syncApp` 仅在签名变化时写 `rel:`，`buildFeed` 仅在 XML 变化时写 `out:`；不要改成每次全量重写。
