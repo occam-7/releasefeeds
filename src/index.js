@@ -1,6 +1,8 @@
 // ReleaseFeeds — release RSS/Atom feeds on Cloudflare Workers
 // Data: KV.  Cron: syncs one app per tick (round-robin) and rebuilds affected feeds.
 
+import { ICON_ICO_B64, ICON_TOUCH_B64, ICON_SVG } from './icons.js';
+
 const PROVIDER_LABELS = {
   github: 'GitHub',
   gitlab: 'GitLab',
@@ -513,7 +515,7 @@ function layout(title, user, body) {
   const nav = user
     ? `<span class="muted">${esc(user.email)}</span><a href="/dashboard">Feeds</a><form class="inline" method="post" action="/logout"><button>退出</button></form>`
     : `<a href="/login">登录</a><a class="btn primary" href="/register">注册</a>`;
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ReleaseFeeds</title><style>${CSS}</style></head>
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>${esc(title)} · ReleaseFeeds</title><style>${CSS}</style></head>
 <body><header><div class="wrap"><a class="brand" href="/">ReleaseFeeds</a><nav>${nav}</nav></div></header><main><div class="wrap">${body}</div></main></body></html>`;
 }
 
@@ -694,6 +696,21 @@ async function handle(request, env) {
   const method = request.method;
   const origin = url.origin;
   const user = await currentUser(request, env);
+
+  // --- icons ---
+  if (method === 'GET' && (pathname === '/favicon.ico' || pathname === '/favicon.svg' || pathname === '/apple-touch-icon.png')) {
+    if (pathname === '/favicon.svg') {
+      return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' } });
+    }
+    const b64 = pathname === '/apple-touch-icon.png' ? ICON_TOUCH_B64 : ICON_ICO_B64;
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return new Response(bytes, {
+      headers: {
+        'content-type': pathname === '/apple-touch-icon.png' ? 'image/png' : 'image/x-icon',
+        'cache-control': 'public, max-age=86400',
+      },
+    });
+  }
 
   // --- public feed output ---
   const feedMatch = /^\/feed\/([a-f0-9]+)\/([a-z0-9-]+)$/.exec(pathname);
