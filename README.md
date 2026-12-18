@@ -16,8 +16,7 @@ Versionfeeds.com 的自托管替代品：把多个开源项目的版本发布合
 | `user:<email>` | 用户（盐 + SHA-256 哈希） |
 | `sess:<sid>` | 会话（30 天） |
 | `feed:<uuid>` | feed 配置：标题/描述/应用列表/是否含预发布 |
-| `rel:<provider>:<id>` | 单个应用最近抓到的发布记录（最多 20 条） |
-| `err:<provider>:<id>` | 上次抓取错误 |
+| `rel:<provider>:<id>` | 单个应用最近抓到的发布记录（最多 20 条）；抓取失败时同一对象上带 `error`/`errorAt` 字段（写进同一 key，避免每项目多一次 KV 读） |
 | `out:<feed uuid>` | 生成好的 RSS XML（内容不变时不重写，省 KV 写配额） |
 
 ## 数据源

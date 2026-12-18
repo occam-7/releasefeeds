@@ -368,25 +368,28 @@ async function syncApp(env, appKey) {
     if (!entries.length) return { ok: true, changed: false, count: 0 };
     const prev = await env.KV.get('rel:' + appKey, 'json');
     const sig = entries.map((e) => e.id).join('|');
-    if (prev && prev.sig === sig) return { ok: true, changed: false, count: entries.length };
+    if (prev && prev.sig === sig) {
+      if (prev.error) {
+        const { error, errorAt, ...clean } = prev;
+        await env.KV.put('rel:' + appKey, JSON.stringify(clean));
+      }
+      return { ok: true, changed: false, count: entries.length };
+    }
     await env.KV.put('rel:' + appKey, JSON.stringify({ sig, fetchedAt: Date.now(), entries }));
     await env.KV.delete('err:' + appKey);
     return { ok: true, changed: true, count: entries.length };
   } catch (e) {
     const msg = String((e && e.message) || e);
-    await env.KV.put('err:' + appKey, JSON.stringify({ at: Date.now(), error: msg }));
+    const prev = await env.KV.get('rel:' + appKey, 'json');
+    await env.KV.put('rel:' + appKey, JSON.stringify({ ...(prev || { sig: null, fetchedAt: null, entries: [] }), error: msg, errorAt: Date.now() }));
     return { ok: false, error: msg };
   }
 }
 
 async function allFeeds(env) {
   const list = await env.KV.list({ prefix: 'feed:' });
-  const out = [];
-  for (const k of list.keys) {
-    const f = await env.KV.get(k.name, 'json');
-    if (f) out.push(f);
-  }
-  return out;
+  const feeds = await Promise.all(list.keys.map((k) => env.KV.get(k.name, 'json')));
+  return feeds.filter(Boolean);
 }
 
 function rssDate(iso) {
@@ -401,11 +404,12 @@ function cdata(s) {
 async function buildFeed(env, feed, origin) {
   const items = [];
   const appInfo = {};
-  for (const appKey of feed.apps) {
-    const rel = await env.KV.get('rel:' + appKey, 'json');
-    const err = await env.KV.get('err:' + appKey, 'json');
-    appInfo[appKey] = { fetchedAt: rel ? rel.fetchedAt : null, count: rel ? rel.entries.length : 0, error: err ? err.error : null, errorAt: err ? err.at : null };
-    if (!rel) continue;
+  const rels = await Promise.all(feed.apps.map((appKey) => env.KV.get('rel:' + appKey, 'json')));
+  for (let i = 0; i < feed.apps.length; i++) {
+    const appKey = feed.apps[i];
+    const rel = rels[i];
+    appInfo[appKey] = { fetchedAt: rel ? rel.fetchedAt : null, count: rel && rel.entries ? rel.entries.length : 0, error: rel && rel.error ? rel.error : null, errorAt: rel && rel.errorAt ? rel.errorAt : null };
+    if (!rel || !rel.entries) continue;
     for (const e of rel.entries) {
       if (!feed.includePrereleases && isPrereleaseEntry(e)) continue;
       items.push(e);
@@ -837,15 +841,15 @@ async function handle(request, env) {
 
     if (sub === '' && method === 'GET') {
       const appMeta = {};
-      for (const appKey of feed.apps) {
-        const rel = await env.KV.get('rel:' + appKey, 'json');
-        const err = await env.KV.get('err:' + appKey, 'json');
+      const rels = await Promise.all(feed.apps.map((appKey) => env.KV.get('rel:' + appKey, 'json')));
+      feed.apps.forEach((appKey, i) => {
+        const rel = rels[i];
         appMeta[appKey] = {
           fetchedAt: rel ? rel.fetchedAt : null,
-          count: rel ? rel.entries.length : 0,
-          error: err ? err.error : null,
+          count: rel && rel.entries ? rel.entries.length : 0,
+          error: rel && rel.error ? rel.error : null,
         };
-      }
+      });
       const msg = url.searchParams.get('msg') || '';
       return html(feedPage(user, feed, appMeta, origin, msg, regOpen));
     }
