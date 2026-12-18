@@ -637,13 +637,14 @@ ${status}
 ${msg ? `<p class="ok">${esc(msg)}</p>` : ''}
 <h2>设置</h2>
 <div class="card">
-<form method="post" action="/feeds/${feed.id}/settings">
+<form method="post" action="/feeds/${feed.id}/settings" id="settingsForm">
 <label>标题</label><input type="text" name="title" value="${esc(feed.title)}" required maxlength="120">
 <label>描述</label><input type="text" name="description" value="${esc(feed.description || '')}" maxlength="1000">
 <label class="row" style="margin-top:12px"><input type="checkbox" name="includePrereleases" value="1" ${feed.includePrereleases ? 'checked' : ''} style="width:auto"> 包含预发布版本</label>
-<div class="row" style="margin-top:12px"><button class="primary" type="submit">保存</button></div>
 </form>
-<form method="post" action="/feeds/${feed.id}/sync" style="margin-top:12px"><button type="submit">立即同步</button></form>
+<form method="post" action="/feeds/${feed.id}/sync">
+<div class="row" style="margin-top:12px"><button class="primary" type="submit" form="settingsForm">保存</button><button type="submit">立即同步</button></div>
+</form>
 </div>
 
 <h2>项目列表（${feed.apps.length}）</h2>
