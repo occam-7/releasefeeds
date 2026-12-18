@@ -6,6 +6,8 @@ workers_dev = true
 # cron 驱动同步时用来拼 RSS 里的 <link> / <atom:link>，填你部署后的公开地址
 [vars]
 BASE_URL = "https://releasefeeds.example.workers.dev"
+# 是否开放注册：默认 true；设为 "false" 后 /register 返回 403，页面上的注册入口也隐藏
+ALLOW_REGISTRATION = "true"
 
 # 可选：自定义域名（首次 deploy 时 wrangler 会自动创建 DNS 记录和证书）
 # routes = [

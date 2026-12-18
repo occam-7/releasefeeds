@@ -51,6 +51,7 @@ wrangler deploy
 ```
 
 - 本地账密体系只认 KV 里的用户，没有初始化账号：部署完直接打开首页注册即可
+- 要关闭注册：在 `[vars]` 里设 `ALLOW_REGISTRATION = "false"`，`/register` 会返回 403 且页面隐藏注册入口（默认开启）
 - `BASE_URL` 必须设置，否则 cron 会跳过同步（RSS 里的自链接需要它）
 - 想用自己的域名：取消 `wrangler.toml` 里 `routes` 的注释，改成你的域名，同名 zone 需已托管在同一个 Cloudflare 账号下
 

@@ -34,6 +34,13 @@ function isPrereleaseEntry(e) {
 
 const PRERELEASE_RE = /(?:^|[.\-_])(alpha|beta|rc|pre|preview|dev|snapshot|nightly|canary|next|insiders)(?:[.\-_0-9]|$)/i;
 
+// ALLOW_REGISTRATION: unset or truthy = open; "false"/"0"/"off"/"no" = closed.
+function registrationEnabled(env) {
+  const v = env.ALLOW_REGISTRATION;
+  if (v == null || String(v).trim() === '') return true;
+  return !/^(0|false|off|no)$/i.test(String(v).trim());
+}
+
 const MAX_ENTRIES_PER_APP = 20;
 const MAX_CONTENT_LEN = 6000;
 const MAX_FEED_ITEMS = 300;
@@ -524,28 +531,37 @@ form.inline{display:inline}
 pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 `;
 
-function layout(title, user, body) {
+function layout(title, user, body, regOpen = true) {
   const nav = user
     ? `<span class="muted">${esc(user.email)}</span><a href="/dashboard">Feeds</a><form class="inline" method="post" action="/logout"><button>退出</button></form>`
-    : `<a href="/login">登录</a><a class="btn primary" href="/register">注册</a>`;
+    : regOpen
+      ? `<a href="/login">登录</a><a class="btn primary" href="/register">注册</a>`
+      : `<a href="/login">登录</a>`;
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><title>${esc(title)} · ReleaseFeeds</title><style>${CSS}</style></head>
 <body><header><div class="wrap"><a class="brand" href="/">ReleaseFeeds</a><nav>${nav}</nav></div></header><main><div class="wrap">${body}</div></main></body></html>`;
 }
 
-function landingPage() {
+function landingPage(regOpen = true) {
   return layout('首页', null, `
 <h1>为自己的软件项目生成一个版本更新 RSS</h1>
 <p class="muted">把你关心的开源项目（GitHub / GitLab / Codeberg / npm / Packagist）合成一根 RSS feed。定时刷新，阅读器里直接订阅。</p>
 <div class="card">
-<div class="row"><a class="btn primary" href="/register">注册</a><a class="btn" href="/login">已有账号？登录</a></div>
-<p class="small muted" style="margin-bottom:0">单个实例可注册多个账号，各自的 feed 互相隔离。</p>
+<div class="row">${regOpen ? `<a class="btn primary" href="/register">注册</a><a class="btn" href="/login">已有账号？登录</a>` : `<a class="btn primary" href="/login">登录</a>`}</div>
+<p class="small muted" style="margin-bottom:0">${regOpen ? '单个实例可注册多个账号，各自的 feed 互相隔离。' : '本站已关闭注册，请用已有账号登录。'}</p>
 </div>
 <h2>支持的数据源</h2>
 <div class="card small">GitHub · GitLab · Codeberg · npm · Packagist</div>
-`);
+`, regOpen);
 }
 
-function authPage(mode, error) {
+function registrationClosedPage(regOpen = false) {
+  return layout('注册已关闭', null, `
+<h1>注册已关闭</h1>
+<p class="muted">这个实例不接受新账号，请用已有账号 <a href="/login">登录</a>。</p>
+`, regOpen);
+}
+
+function authPage(mode, error, regOpen = true) {
   const isLogin = mode === 'login';
   return layout(isLogin ? '登录' : '注册', null, `
 <h1>${isLogin ? '登录' : '注册'}</h1>
@@ -556,12 +572,12 @@ ${error ? `<p class="err">${esc(error)}</p>` : ''}
 <label>密码${isLogin ? '' : '（至少 8 位）'}</label><input type="password" name="password" required autocomplete="${isLogin ? 'current-password' : 'new-password'}" minlength="${isLogin ? 1 : 8}">
 <div style="margin-top:14px"><button class="primary" type="submit">${isLogin ? '登录' : '注册'}</button></div>
 </form>
-<p class="small muted" style="margin-bottom:0">${isLogin ? '还没有账号？<a href="/register">注册</a>' : '已有账号？<a href="/login">登录</a>'}</p>
+${isLogin && !regOpen ? '' : `<p class="small muted" style="margin-bottom:0">${isLogin ? '还没有账号？<a href="/register">注册</a>' : '已有账号？<a href="/login">登录</a>'}</p>`}
 </div>
-`);
+`, regOpen);
 }
 
-function dashboardPage(user, feeds, origin) {
+function dashboardPage(user, feeds, origin, regOpen = true) {
   const cards = feeds.map((f) => `
 <div class="card">
 <div class="row">
@@ -586,10 +602,10 @@ ${feeds.length ? cards : '<p class="muted">还没有 feed。</p>'}
 <div style="margin-top:12px"><button class="primary" type="submit">创建</button></div>
 </form>
 </div>
-`);
+`, regOpen);
 }
 
-function feedPage(user, feed, appMeta, origin, msg) {
+function feedPage(user, feed, appMeta, origin, msg, regOpen = true) {
   const url = `${origin}/feed/${feed.token}/${feed.id}`;
   const rows = feed.apps.map((key) => {
     const { provider, id } = splitAppKey(key);
@@ -686,7 +702,7 @@ async function searchApps() {
   }
 }
 </script>
-`);
+`, regOpen);
 }
 
 /* ------------------------------------------------------------------ */
@@ -708,6 +724,7 @@ async function handle(request, env) {
   const { pathname } = url;
   const method = request.method;
   const origin = url.origin;
+  const regOpen = registrationEnabled(env);
   const user = await currentUser(request, env);
 
   // --- icons ---
@@ -741,22 +758,27 @@ async function handle(request, env) {
 
   // --- auth ---
   if (pathname === '/' && method === 'GET') {
-    return user ? redirect('/dashboard') : html(landingPage());
+    return user ? redirect('/dashboard') : html(landingPage(regOpen));
   }
-  if (pathname === '/login' && method === 'GET') return user ? redirect('/dashboard') : html(authPage('login'));
-  if (pathname === '/register' && method === 'GET') return user ? redirect('/dashboard') : html(authPage('register'));
+  if (pathname === '/login' && method === 'GET') return user ? redirect('/dashboard') : html(authPage('login', undefined, regOpen));
+  if (pathname === '/register' && method === 'GET') {
+    if (user) return redirect('/dashboard');
+    if (!regOpen) return html(registrationClosedPage(false), 403);
+    return html(authPage('register'));
+  }
 
   if (pathname === '/login' && method === 'POST') {
     const b = await readBody(request);
     const email = String(b.email || '').trim().toLowerCase();
     const pw = String(b.password || '');
     const u = await getUser(env, email);
-    if (!u || (await sha256(u.salt + ':' + pw)) !== u.hash) return html(authPage('login', '邮箱或密码不正确'), 401);
+    if (!u || (await sha256(u.salt + ':' + pw)) !== u.hash) return html(authPage('login', '邮箱或密码不正确', regOpen), 401);
     const sid = await createSession(env, email);
     return redirect('/dashboard', [sessionCookie(sid)]);
   }
 
   if (pathname === '/register' && method === 'POST') {
+    if (!regOpen) return html(registrationClosedPage(false), 403);
     const b = await readBody(request);
     const email = String(b.email || '').trim().toLowerCase();
     const pw = String(b.password || '');
@@ -785,7 +807,7 @@ async function handle(request, env) {
   if (pathname === '/dashboard' && method === 'GET') {
     const feeds = (await allFeeds(env)).filter((f) => f.owner === user.email);
     feeds.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-    return html(dashboardPage(user, feeds, origin));
+    return html(dashboardPage(user, feeds, origin, regOpen));
   }
 
   if (pathname === '/feeds' && method === 'POST') {
@@ -825,7 +847,7 @@ async function handle(request, env) {
         };
       }
       const msg = url.searchParams.get('msg') || '';
-      return html(feedPage(user, feed, appMeta, origin, msg));
+      return html(feedPage(user, feed, appMeta, origin, msg, regOpen));
     }
 
     if (sub === '/settings' && method === 'POST') {
