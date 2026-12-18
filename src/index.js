@@ -641,8 +641,9 @@ ${msg ? `<p class="ok">${esc(msg)}</p>` : ''}
 <label>标题</label><input type="text" name="title" value="${esc(feed.title)}" required maxlength="120">
 <label>描述</label><input type="text" name="description" value="${esc(feed.description || '')}" maxlength="1000">
 <label class="row" style="margin-top:12px"><input type="checkbox" name="includePrereleases" value="1" ${feed.includePrereleases ? 'checked' : ''} style="width:auto"> 包含预发布版本</label>
-<div class="row" style="margin-top:12px"><button class="primary" type="submit">保存</button><button type="submit" formaction="/feeds/${feed.id}/sync" name="sync" value="1">立即同步一个项目</button></div>
+<div class="row" style="margin-top:12px"><button class="primary" type="submit">保存</button></div>
 </form>
+<form method="post" action="/feeds/${feed.id}/sync" style="margin-top:12px"><button type="submit">立即同步</button></form>
 </div>
 
 <h2>项目列表（${feed.apps.length}）</h2>
@@ -866,9 +867,11 @@ async function handle(request, env) {
     }
 
     if (sub === '/sync' && method === 'POST') {
-      const res = await runSync(env, origin, { count: 1 });
+      const slot = Math.floor(Date.now() / (5 * 60 * 1000));
+      const appKey = feed.apps.length ? feed.apps[slot % feed.apps.length] : null;
+      const res = await runSync(env, origin, { count: 1, appKey: appKey || undefined });
       const one = res.synced[0];
-      const msg = one ? (one.ok ? (one.changed ? '已同步 1 个项目（有更新）' : '已同步 1 个项目（无变化）') : '同步失败：' + one.error) : '没有项目可同步';
+      const msg = one ? (one.ok ? (one.changed ? '已同步 ' + one.app + '（有更新）' : '已同步 ' + one.app + '（无变化）') : '同步失败：' + one.error) : '没有项目可同步';
       return redirect('/feeds/' + feed.id + '?msg=' + encodeURIComponent(msg));
     }
 
