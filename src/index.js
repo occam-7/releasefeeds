@@ -19,6 +19,19 @@ const ID_RES = {
   packagist: /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/,
 };
 
+// GitHub atom entry ids look like "tag:github.com,2008:Repository/123/<tag>".
+// The tag is machine-generated, unlike the free-form release title, so it is
+// the reliable place to look for prerelease markers such as "canary".
+const REPO_ID_RE = /Repository\/\d+\/(.+)$/;
+function entryTag(e) {
+  const m = REPO_ID_RE.exec(String((e && e.id) || ''));
+  return m ? m[1] : '';
+}
+function isPrereleaseEntry(e) {
+  if (e.prerelease) return true;
+  return PRERELEASE_RE.test(entryTag(e)) || PRERELEASE_RE.test(e.title || '');
+}
+
 const PRERELEASE_RE = /(?:^|[.\-_])(alpha|beta|rc|pre|preview|dev|snapshot|nightly|canary|next|insiders)(?:[.\-_0-9]|$)/i;
 
 const MAX_ENTRIES_PER_APP = 20;
@@ -183,7 +196,7 @@ function atomEntriesToRelease(appId, entries, withTitlePrefix = true) {
       link: e.link || '',
       published: toIso(e.published),
       content: trimContent(e.content),
-      prerelease: PRERELEASE_RE.test(tag),
+      prerelease: PRERELEASE_RE.test(entryTag(e)) || PRERELEASE_RE.test(tag),
     };
   });
 }
@@ -387,7 +400,7 @@ async function buildFeed(env, feed, origin) {
     appInfo[appKey] = { fetchedAt: rel ? rel.fetchedAt : null, count: rel ? rel.entries.length : 0, error: err ? err.error : null, errorAt: err ? err.at : null };
     if (!rel) continue;
     for (const e of rel.entries) {
-      if (!feed.includePrereleases && e.prerelease) continue;
+      if (!feed.includePrereleases && isPrereleaseEntry(e)) continue;
       items.push(e);
     }
   }

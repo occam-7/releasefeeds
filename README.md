@@ -28,6 +28,8 @@ Versionfeeds.com 的自托管替代品：把多个开源项目的版本发布合
 - npm：registry packument，按 `time` 排序
 - Packagist：`https://repo.packagist.org/p2/<vendor>/<name>.json`
 
+预发布判定看版本/tag 里的标记（alpha、beta、rc、preview、dev、canary、nightly 等），GitHub 的 tag 从 entry id 里取，不依赖自由填写的 release 标题；feed 关掉「包含预发布」时这些条目会被过滤掉。
+
 ## 定时同步
 
 cron 每 5 分钟跑一次，按时间槽轮转（`Math.floor(Date.now()/300000) % apps.length`）只同步 **一个** 应用，
