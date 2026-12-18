@@ -1,0 +1,22 @@
+name = "releasefeeds"
+main = "src/index.js"
+compatibility_date = "2026-10-26"
+workers_dev = true
+
+# cron 驱动同步时用来拼 RSS 里的 <link> / <atom:link>，填你部署后的公开地址
+[vars]
+BASE_URL = "https://releasefeeds.example.workers.dev"
+
+# 可选：自定义域名（首次 deploy 时 wrangler 会自动创建 DNS 记录和证书）
+# routes = [
+#   { pattern = "feeds.example.com", custom_domain = true }
+# ]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# 先 `wrangler kv namespace create releasefeeds` 拿 id，再把例子里的文件复制成
+# wrangler.toml 填进去（wrangler.toml 不进 git）
+[[kv_namespaces]]
+binding = "KV"
+id = "<your-kv-namespace-id>"
