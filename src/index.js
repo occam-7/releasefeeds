@@ -242,13 +242,22 @@ const PROVIDERS = {
       return atomEntriesToRelease(id, entries);
     },
     async search(q, env) {
-      const d = await fetchJson(`https://gitlab.com/api/v4/projects?search=${encodeURIComponent(q)}&per_page=8&order_by=star_count`, env);
-      return (Array.isArray(d) ? d : []).map((it) => ({
+      const toItem = (it) => ({
         id: 'gitlab:' + it.path_with_namespace,
         title: it.path_with_namespace,
         desc: it.description || '',
         meta: '★ ' + (it.star_count || 0),
-      }));
+      });
+      // GitLab 的 ?search= 不认带斜杠的完整路径（psmisc/psmisc → []），带斜杠先做项目精确查询
+      if (q.includes('/')) {
+        try {
+          const it = await fetchJson(`https://gitlab.com/api/v4/projects/${encodeURIComponent(q)}`, env);
+          if (it && it.path_with_namespace) return [toItem(it)];
+        } catch (e) {}
+      }
+      const term = q.includes('/') ? q.split('/').filter(Boolean).pop() : q;
+      const d = await fetchJson(`https://gitlab.com/api/v4/projects?search=${encodeURIComponent(term)}&per_page=8&order_by=star_count`, env);
+      return (Array.isArray(d) ? d : []).map(toItem);
     },
   },
 
@@ -658,7 +667,7 @@ ${rows || '<p class="muted" style="margin:0">还没有项目，从下面搜索�
 <select id="provider" style="width:auto">
 <option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="codeberg">Codeberg</option><option value="npm">npm</option><option value="packagist">Packagist</option>
 </select>
-<input id="q" type="text" placeholder="项目名，如 nginx/nginx、react" style="flex:1;width:auto">
+<input id="q" type="text" placeholder="项目名，如 nginx/nginx、react" style="flex:1;width:auto" onkeydown="if(event.key==='Enter'){event.preventDefault();searchApps()}">
 <button type="button" onclick="searchApps()">搜索</button>
 </div>
 <div id="results" style="margin-top:10px"></div>
